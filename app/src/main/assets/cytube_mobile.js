@@ -11509,6 +11509,12 @@
                 opacity: 0 !important;
                 pointer-events: none !important;
             }
+            /* The scrubber and free-watch readout are pinned to the pre-keyboard video seam
+               (stale vh, see above), which is now inside the chat -- hide them while typing. */
+            body.sc-kb-open.sc-vertical .video-js .vjs-control-bar,
+            body.sc-kb-open.sc-vertical #sc-seek-hud {
+                display: none !important;
+            }
 
             /* ── HORIZONTAL keyboard open ───────────────────── */
             body.sc-kb-open.sc-horizontal #videowrap,
