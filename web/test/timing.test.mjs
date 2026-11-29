@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { formatEta, medianGapSeconds, dayAnchorPacific, pacificDateString, estimateDayItems, roundEtaMs, scheduleExpired } from '../src/lineup/timing.js';
+import { formatEta, medianGapSeconds, dayAnchorPacific, pacificDateString, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch } from '../src/lineup/timing.js';
 
 test('formatEta: exact precision uses the ≈ prefix', () => {
     assert.strictEqual(formatEta(21, 20, 'exact'), '≈ 9:20 PM');
@@ -296,4 +296,27 @@ test('scheduleExpired: true when no day in the cached schedule has a date at all
 test('scheduleExpired: unaffected by day array order -- picks the max date, not the last entry', () => {
     const sched = schedWithDates('2026-07-12', '2026-07-10', '2026-07-11');
     assert.strictEqual(scheduleExpired(sched, '2026-07-12'), false);
+});
+
+test('pacificDateString: the show day rolls over at 6 AM Pacific', () => {
+    const on = (iso) => pacificDateString(new Date(iso));
+    assert.strictEqual(on('2026-11-22T09:00:00Z'), '2026-11-21'); // 1:00 AM PST
+    assert.strictEqual(on('2026-11-22T13:59:00Z'), '2026-11-21'); // 5:59 AM
+    assert.strictEqual(on('2026-11-22T14:00:00Z'), '2026-11-22'); // 6:00 AM
+});
+test('pacificDateString: rolls back across year and DST boundaries', () => {
+    assert.strictEqual(pacificDateString(new Date('2027-01-01T09:00:00Z')), '2026-12-31');
+    assert.strictEqual(pacificDateString(new Date('2026-11-01T09:30:00Z')), '2026-10-31'); // just after DST ends
+});
+
+const HOUR = 60 * MIN;
+const WEEKEND = schedWithDates('2026-11-20', '2026-11-21', '2026-11-22');
+test('shouldRefetch: never while the cached weekend is current', () => {
+    assert.strictEqual(shouldRefetch(WEEKEND, 0, Date.parse('2026-11-23T09:00:00Z')), false); // Monday 1 AM: still Sunday
+});
+test('shouldRefetch: once ended, at most every 2 hours', () => {
+    const now = Date.parse('2026-11-23T20:00:00Z');
+    assert.strictEqual(shouldRefetch(WEEKEND, 0, now), true);
+    assert.strictEqual(shouldRefetch(WEEKEND, now - HOUR, now), false);
+    assert.strictEqual(shouldRefetch(WEEKEND, now - 2 * HOUR, now), true);
 });

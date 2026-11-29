@@ -180,23 +180,37 @@ export function dayAnchorPacific(dateStr) {
     return new Date(guess.getTime() - offsetMinutes * 60000);
 }
 
-// Today's Pacific calendar date as 'YYYY-MM-DD' — used to pick the default day tab
-// (isToday) and to decide whether "now playing" should even be searched for on a
-// given day.
+// The current SHOW day as a Pacific 'YYYY-MM-DD' — used to pick the default day tab
+// (isToday), to decide whether "now playing" should even be searched for, and to key
+// the persisted played-progress. A night's lineup runs from noon until roughly 5 AM,
+// so the show day rolls over at 6 AM Pacific, not midnight: at 1 AM Sunday,
+// Saturday's late films are still "today".
+const DAY_ROLLOVER_HOUR = 6;
 export function pacificDateString(now = new Date()) {
     const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+        timeZone: 'America/Los_Angeles', hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
     }).formatToParts(now);
-    const get = (t) => parts.find(p => p.type === t).value;
-    return `${get('year')}-${get('month')}-${get('day')}`;
+    const get = (t) => parseInt(parts.find(p => p.type === t).value, 10);
+    // Calendar arithmetic on a UTC date so month/year boundaries roll correctly.
+    const d = new Date(Date.UTC(get('year'), get('month') - 1, get('day')));
+    if (get('hour') < DAY_ROLLOVER_HOUR) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
 }
 
-// True once a cached schedule's own weekend has fully elapsed. The pinned Reddit post
-// always describes the upcoming Fri-Sun, so once Sunday's date is in the past there is
-// definitely a newer post live -- a harder, date-driven signal than a fetch-age timer,
-// used by data.js to guarantee a rolled-over post gets picked up rather than relying on
-// however long it's been since the last fetch.
+// True once a cached schedule's own weekend has fully elapsed. The published schedule
+// describes the upcoming Fri-Sun, so once Sunday's date is in the past there is a newer
+// one due -- a date-driven signal rather than a fetch-age timer.
 export function scheduleExpired(sched, todayStr = pacificDateString()) {
     const lastDate = sched.days.reduce((max, d) => (d.date && d.date > max ? d.date : max), '');
     return !lastDate || todayStr > lastDate;
+}
+
+const EXPIRED_RETRY_MS = 2 * 60 * 60 * 1000;
+
+// Whether data.js should fetch again over a cached schedule: never while its weekend is
+// current; once it has ended, at most every EXPIRED_RETRY_MS (the next one may not be
+// published yet).
+export function shouldRefetch(sched, lastAttemptMs, nowMs) {
+    return scheduleExpired(sched, pacificDateString(new Date(nowMs))) && nowMs - lastAttemptMs >= EXPIRED_RETRY_MS;
 }

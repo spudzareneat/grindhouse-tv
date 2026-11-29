@@ -2,7 +2,7 @@ import { fetchTonightsSchedule, itemMatchesTitle, lookupItem } from './schedule.
 import { lookupMovie, movieState } from '../metadata/tmdb.js';
 import { onSocket } from '../socket.js';
 import { getCurrentMediaSeconds, getCurrentPlaybackSeconds } from '../mediatime.js';
-import { formatEta, dayAnchorPacific, pacificDateString, medianGapSeconds, estimateDayItems, roundEtaMs, scheduleExpired } from './timing.js';
+import { formatEta, dayAnchorPacific, pacificDateString, medianGapSeconds, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch } from './timing.js';
 import { getMotdPosterImages } from '../motd.js';
 import { hasKey, LS_TMDB, lineupTimingEnabled } from '../store.js';
 import { parseMovieFilename } from '../parse.js';
@@ -10,10 +10,9 @@ import { parseMovieFilename } from '../parse.js';
 /* ==========================================================
    TONIGHT'S LINEUP -- data interface consumed by lineup/screen.js.
    Fetches + caches the published schedule (see schedule.js), persisted to
-   localStorage across app relaunches and re-checked every time the Lineup
-   screen opens: a background revalidate past CACHE_MAX_AGE_MS, or an awaited
-   one once the cached weekend's own dates are in the past (scheduleExpired) --
-   the latter is what guarantees a new weekend gets picked up. Locates
+   localStorage across app relaunches and checked every time the Lineup screen
+   opens: a current weekend is never refetched; once its dates are in the past
+   an awaited refetch runs at most every 2 hours (shouldRefetch). Locates
    "now" within TODAY's day only, and feeds the pure timing model
    (timing.js estimateDayItems) each day's TMDB runtimes, section boundaries, the
    learned same-section and cross-section median bumper gaps, the confirmed
@@ -30,6 +29,7 @@ const LS_LINEUP_PROGRESS = 'sc_lineup_progress_v1'; // furthest film observed pl
 const LS_GAP_SAME_SECTION = 'sc_lineup_gap_same_v1';   // learned same-section bumper gaps (s), across nights
 const LS_GAP_CROSS_SECTION = 'sc_lineup_gap_cross_v1'; // learned cross-section bumper gaps (s), across nights
 const LS_LAST_SECTION = 'sc_lineup_last_section_v1';   // section of the most recently matched film today
+const LS_LAST_ATTEMPT = 'sc_lineup_last_attempt_v1';   // when a refetch over a cached schedule was last tried
 const GAP_SAMPLE_CAP = 40; // bound stored sample count; oldest drop off so habits can drift over time
 // itemMatchesTitle compares title text only (no year), so any unrelated content that happens to
 // share a scheduled item's exact title -- a trailer, promo, or bumper referencing the same film
@@ -55,7 +55,6 @@ const MAX_PLAUSIBLE_GAP_SECONDS = 30 * 60;
 // cross-section estimate (which falls back to the same-section one when it has no samples of
 // its own), collapsing the ETA for everything past the current film to roughly zero padding.
 const MIN_PLAUSIBLE_GAP_SECONDS = 15;
-const CACHE_MAX_AGE_MS = 20 * 60 * 60 * 1000; // background-revalidate if older than this
 const FALLBACK_LIST_TITLE = 'Coming Attractions';
 
 const PROGRESS_CONFIRM_MS = 5 * 60 * 1000; // a match this brief was a queue jump, not a showing
@@ -222,16 +221,26 @@ onSocket('changeMedia', (d) => {
     }
 });
 
+function readLastAttempt() {
+    try { return Number(localStorage.getItem(LS_LAST_ATTEMPT)) || 0; }
+    catch (e) { return 0; }
+}
+function writeLastAttempt(ms) {
+    try { localStorage.setItem(LS_LAST_ATTEMPT, String(ms)); }
+    catch (e) { /* storage full/unavailable -- the next open just tries again */ }
+}
+
 async function refetchAndCache() {
     if (_revalidating) return;
     _revalidating = true;
+    writeLastAttempt(Date.now());
     try {
         const result = await fetchTonightsSchedule();
         _scheduleCache = result;
         writeCache(result);
     } catch (e) {
-        // Keep whatever we already had (in-memory and/or cached) -- a failed background
-        // revalidation is silent; _fetchFailed only matters when we have nothing at all.
+        // Keep whatever we already had (in-memory and/or cached) -- a failed refetch is
+        // silent to the viewer; _fetchFailed only matters when we have nothing at all.
         // Logged (not swallowed silently) so a stale-cache report is diagnosable after
         // the fact instead of leaving zero trace of why it didn't update.
         console.warn('[SC] lineup refetch failed, keeping existing cache:', e && e.message);
@@ -254,20 +263,11 @@ async function ensureSchedule() {
         if (cached) _scheduleCache = cached;
     }
     if (_scheduleCache) {
-        if (scheduleExpired(_scheduleCache)) {
+        if (shouldRefetch(_scheduleCache, readLastAttempt(), Date.now())) {
             await refetchAndCache(); // the cached weekend is over -- wait for the new one
-            // Unlike routine revalidation (below), a still-expired cache here is known to be
-            // wrong, not just possibly stale -- worth one immediate retry before accepting a
-            // transient failure (rate limit, flaky network) as the final answer for however
-            // long this session stays open before the Lineup screen is opened again.
             if (scheduleExpired(_scheduleCache)) {
-                await refetchAndCache();
-                if (scheduleExpired(_scheduleCache)) {
-                    console.warn('[SC] lineup schedule still expired after refetch retry -- showing stale cached schedule:', _scheduleCache.title);
-                }
+                console.warn('[SC] lineup schedule still expired after refetch -- showing stale cached schedule:', _scheduleCache.title);
             }
-        } else if (Date.now() - (_scheduleCache.fetchedAt || 0) > CACHE_MAX_AGE_MS) {
-            refetchAndCache(); // just routine revalidation (e.g. a same-weekend edit) -- fire-and-forget
         }
         return;
     }
