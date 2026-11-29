@@ -2,8 +2,8 @@ import { nativeHttpGet } from '../native.js';
 
 /* ==========================================================
    TONIGHT'S LINEUP -- published schedule.
-   Reddit ended RSS on 2026-11-13, so the lineup comes from the file the
-   grindhouse-popup-trivia generator publishes (schema 1): postId, title,
+   The lineup comes from the file the grindhouse-popup-trivia generator
+   publishes (schema 1): postId, title,
    publishedAt and days (each with a date, sections and their films). A film
    carries title, year (string), akas, imdbId and usually `info` -- everything
    the cards show, already looked up in lookupMovie()'s own result shape.

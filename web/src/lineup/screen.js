@@ -173,7 +173,7 @@ export function stepLineupSection(delta, columnIndex) {
     return items[Math.min(columnIndex, items.length - 1)] || null;
 }
 
-// Degraded view when Reddit is unreachable: the current title (if known) plus the
+// Degraded view when the published schedule is unavailable: the current title (if known) plus the
 // static Coming Attractions art, as one flat rail -- no tabs, no sections, since
 // there's no real day/section structure to show in this mode.
 function renderFallback(screen, data) {

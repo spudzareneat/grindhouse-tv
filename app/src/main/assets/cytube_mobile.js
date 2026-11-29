@@ -1,87 +1,5 @@
 /* GENERATED FILE — do not edit. Source: web/src/**. Rebuild: cd web && npm run bundle */
 (() => {
-  var __defProp = Object.defineProperty;
-  var __getOwnPropNames = Object.getOwnPropertyNames;
-  var __esm = (fn, res) => function __init() {
-    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-  };
-  var __export = (target, all) => {
-    for (var name in all)
-      __defProp(target, name, { get: all[name], enumerable: true });
-  };
-
-  // src/native.js
-  var native_exports = {};
-  __export(native_exports, {
-    nativeHttpGet: () => nativeHttpGet,
-    nativeHttpPost: () => nativeHttpPost
-  });
-  function nativeHttpGet(url, headers = {}) {
-    return new Promise((resolve, reject) => {
-      if (!(window.CytubeNative && typeof CytubeNative.httpGet === "function")) {
-        reject(new Error("native http unavailable"));
-        return;
-      }
-      const id = "h" + Math.random().toString(36).slice(2);
-      _scHttpCbs[id] = (res) => {
-        if (res && res.error) reject(new Error(res.error));
-        else resolve(res);
-      };
-      try {
-        CytubeNative.httpGet(id, url, JSON.stringify(headers));
-      } catch (e) {
-        delete _scHttpCbs[id];
-        reject(e);
-      }
-      setTimeout(() => {
-        if (_scHttpCbs[id]) {
-          delete _scHttpCbs[id];
-          reject(new Error("timeout"));
-        }
-      }, 1e4);
-    });
-  }
-  function nativeHttpPost(url, headers = {}, body = "") {
-    return new Promise((resolve, reject) => {
-      if (!(window.CytubeNative && typeof CytubeNative.httpPost === "function")) {
-        reject(new Error("native http unavailable"));
-        return;
-      }
-      const id = "h" + Math.random().toString(36).slice(2);
-      _scHttpCbs[id] = (res) => {
-        if (res && res.error) reject(new Error(res.error));
-        else resolve(res);
-      };
-      try {
-        CytubeNative.httpPost(id, url, JSON.stringify(headers), body);
-      } catch (e) {
-        delete _scHttpCbs[id];
-        reject(e);
-      }
-      setTimeout(() => {
-        if (_scHttpCbs[id]) {
-          delete _scHttpCbs[id];
-          reject(new Error("timeout"));
-        }
-      }, 1e4);
-    });
-  }
-  var _scHttpCbs;
-  var init_native = __esm({
-    "src/native.js"() {
-      _scHttpCbs = {};
-      if (typeof window !== "undefined") {
-        window.__scHttpResolve = function(id, res) {
-          const cb = _scHttpCbs[id];
-          if (cb) {
-            delete _scHttpCbs[id];
-            cb(res);
-          }
-        };
-      }
-    }
-  });
-
   // src/chat/usernames.js
   function getChatUsernames() {
     const names = /* @__PURE__ */ new Set();
@@ -793,138 +711,136 @@
     whenSocket((s) => s.on(event, handler));
   }
 
-  // src/lineup/reddit.js
-  var FEED_URL = "https://www.reddit.com/r/420Grindhouse/.rss";
-  var BROWSER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-  };
-  var DAY_NAMES = ["Friday", "Saturday", "Sunday"];
-  function slugify(name) {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  }
-  function decodeHtmlEntities(s) {
-    return s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)));
-  }
-  function parseEntries(feedXml) {
-    const entries = [];
-    let searchFrom = 0;
-    while (true) {
-      const start = feedXml.indexOf("<entry>", searchFrom);
-      if (start === -1) break;
-      const end = feedXml.indexOf("</entry>", start);
-      if (end === -1) break;
-      const entry = feedXml.slice(start, end + "</entry>".length);
-      searchFrom = end + "</entry>".length;
-      const idM = entry.match(/<id>([^<]+)<\/id>/);
-      const titleM = entry.match(/<title>([^<]+)<\/title>/);
-      const contentM = entry.match(/<content type="html">([\s\S]*?)<\/content>/);
-      if (!idM || !titleM || !contentM) continue;
-      const pubM = entry.match(/<published>([^<]+)<\/published>/);
-      entries.push({
-        postId: idM[1],
-        title: decodeHtmlEntities(titleM[1]),
-        publishedAt: pubM ? pubM[1] : null,
-        contentHtml: decodeHtmlEntities(contentM[1])
-      });
-    }
-    return entries;
-  }
-  var CANDIDATE_SCAN_LIMIT = 5;
-  function selectCurrentEntry(entries) {
-    let best = null;
-    for (const entry of entries.slice(0, CANDIDATE_SCAN_LIMIT)) {
-      if (!parseDateRange(entry.title, entry.publishedAt)) continue;
-      if (!best || new Date(entry.publishedAt) > new Date(best.publishedAt)) best = entry;
-    }
-    return best;
-  }
-  function parseDateRange(title, publishedAt) {
-    const m = title && title.match(/Fri\D*(\d{1,2})\/(\d{1,2})/i);
-    if (!m || !publishedAt) return null;
-    const pub = new Date(publishedAt);
-    if (isNaN(pub.getTime())) return null;
-    const friMonth = parseInt(m[1], 10), friDay = parseInt(m[2], 10);
-    const pubMonth = pub.getMonth() + 1;
-    const year = pubMonth === 12 && friMonth === 1 ? pub.getFullYear() + 1 : pub.getFullYear();
-    const fri = Date.UTC(year, friMonth - 1, friDay);
-    const toStr = (ms) => new Date(ms).toISOString().slice(0, 10);
-    return { fri: toStr(fri), sat: toStr(fri + 864e5), sun: toStr(fri + 2 * 864e5) };
-  }
-  function parseListItems(ulInnerHtml) {
-    const items = [];
-    const liRe = /<li>([\s\S]*?)<\/li>/g;
-    let lm;
-    while (lm = liRe.exec(ulInnerHtml)) {
-      const display = lm[1].replace(/<strong>[^<]*<\/strong>\s*/, "").replace(/<[^>]+>/g, "").trim();
-      if (!display) continue;
-      const [primary, ...akaParts] = display.split(/\s+aka\s+/i);
-      const akas = akaParts.map((a) => a.replace(/\s*\(\d{4}\)\s*$/, "").trim()).filter(Boolean);
-      const ym = primary.trim().match(/^(.*?)\s*\((\d{4})\)/);
-      if (ym) {
-        items.push({ title: ym[1].trim(), year: ym[2], display, akas });
-      } else {
-        console.warn("[SC] lineup: could not parse title/year from schedule item, showing raw text:", display);
-        items.push({ title: primary.trim(), year: null, display, akas });
+  // src/native.js
+  var _scHttpCbs = {};
+  if (typeof window !== "undefined") {
+    window.__scHttpResolve = function(id, res) {
+      const cb = _scHttpCbs[id];
+      if (cb) {
+        delete _scHttpCbs[id];
+        cb(res);
       }
-    }
-    return items;
-  }
-  function itemMatchesTitle(item, title) {
-    const t = (title || "").toLowerCase();
-    if (item.title.toLowerCase() === t) return true;
-    return (item.akas || []).some((a) => a.toLowerCase() === t);
-  }
-  function parseSchedule(contentHtml) {
-    const days = [];
-    let currentDay = null;
-    let pendingSectionName = null;
-    const re = /<strong>([^<]*)<\/strong>|<ul>([\s\S]*?)<\/ul>/g;
-    let m;
-    while (m = re.exec(contentHtml)) {
-      if (m[1] !== void 0) {
-        const text = m[1].trim();
-        const dayName = text.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "");
-        if (DAY_NAMES.includes(dayName)) {
-          currentDay = { day: dayName, sections: [] };
-          days.push(currentDay);
-          pendingSectionName = null;
-        } else {
-          pendingSectionName = text;
-        }
-      } else if (currentDay && pendingSectionName) {
-        const items = parseListItems(m[2]);
-        if (items.length) currentDay.sections.push({ name: pendingSectionName, slug: slugify(pendingSectionName), items });
-        pendingSectionName = null;
-      }
-    }
-    return days;
-  }
-  async function fetchTonightsSchedule() {
-    const { nativeHttpGet: nativeHttpGet2 } = await Promise.resolve().then(() => (init_native(), native_exports));
-    const res = await nativeHttpGet2(FEED_URL, BROWSER_HEADERS);
-    if (!res || res.status !== 200) throw new Error("Reddit feed HTTP " + (res && res.status));
-    const entries = parseEntries(res.body);
-    if (!entries.length) throw new Error("no entries found in feed");
-    const entry = selectCurrentEntry(entries);
-    if (!entry) throw new Error("no schedule post found in feed");
-    const dateRange = parseDateRange(entry.title, entry.publishedAt);
-    if (!dateRange) throw new Error("could not parse weekend date range from title: " + entry.title);
-    const days = parseSchedule(entry.contentHtml);
-    if (!days.length) throw new Error("no days parsed from schedule post");
-    const dateByDay = { Friday: dateRange.fri, Saturday: dateRange.sat, Sunday: dateRange.sun };
-    return {
-      postId: entry.postId,
-      title: entry.title,
-      publishedAt: entry.publishedAt,
-      days: days.map((d) => ({ ...d, date: dateByDay[d.day] || null }))
     };
   }
+  function nativeHttpGet(url, headers = {}) {
+    return new Promise((resolve, reject) => {
+      if (!(window.CytubeNative && typeof CytubeNative.httpGet === "function")) {
+        reject(new Error("native http unavailable"));
+        return;
+      }
+      const id = "h" + Math.random().toString(36).slice(2);
+      _scHttpCbs[id] = (res) => {
+        if (res && res.error) reject(new Error(res.error));
+        else resolve(res);
+      };
+      try {
+        CytubeNative.httpGet(id, url, JSON.stringify(headers));
+      } catch (e) {
+        delete _scHttpCbs[id];
+        reject(e);
+      }
+      setTimeout(() => {
+        if (_scHttpCbs[id]) {
+          delete _scHttpCbs[id];
+          reject(new Error("timeout"));
+        }
+      }, 1e4);
+    });
+  }
+  function nativeHttpPost(url, headers = {}, body = "") {
+    return new Promise((resolve, reject) => {
+      if (!(window.CytubeNative && typeof CytubeNative.httpPost === "function")) {
+        reject(new Error("native http unavailable"));
+        return;
+      }
+      const id = "h" + Math.random().toString(36).slice(2);
+      _scHttpCbs[id] = (res) => {
+        if (res && res.error) reject(new Error(res.error));
+        else resolve(res);
+      };
+      try {
+        CytubeNative.httpPost(id, url, JSON.stringify(headers), body);
+      } catch (e) {
+        delete _scHttpCbs[id];
+        reject(e);
+      }
+      setTimeout(() => {
+        if (_scHttpCbs[id]) {
+          delete _scHttpCbs[id];
+          reject(new Error("timeout"));
+        }
+      }, 1e4);
+    });
+  }
 
-  // src/metadata/tmdb.js
-  init_native();
+  // src/lineup/schedule.js
+  var LINEUP_SCHEDULE_URL = "https://raw.githubusercontent.com/spudzareneat/grindhouse-popup-trivia/main/schedule/current.json";
+  function parsePublishedSchedule(text) {
+    let doc;
+    try {
+      doc = JSON.parse(text);
+    } catch (e) {
+      throw new Error("published schedule is not valid JSON");
+    }
+    if (!doc || doc.schema !== 1) throw new Error("published schedule has an unsupported schema: " + (doc && doc.schema));
+    if (!Array.isArray(doc.days) || !doc.days.length) throw new Error("no days in published schedule");
+    for (const day of doc.days) {
+      if (!day || !Array.isArray(day.sections)) throw new Error("published schedule day without sections: " + (day && day.day));
+      for (const section of day.sections) {
+        if (!section || !Array.isArray(section.items)) throw new Error("published schedule section without items on " + day.day);
+        if (!section.items.every((item) => item && typeof item.title === "string")) {
+          throw new Error("published schedule film without a title on " + day.day);
+        }
+      }
+    }
+    return { postId: doc.postId, title: doc.title, publishedAt: doc.publishedAt, days: doc.days };
+  }
+  async function fetchTonightsSchedule(get = nativeHttpGet) {
+    const res = await get(LINEUP_SCHEDULE_URL, {});
+    if (!res || res.status !== 200) throw new Error("published schedule HTTP " + (res && res.status));
+    return parsePublishedSchedule(res.body);
+  }
+  function normTitle(s) {
+    return (s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function itemMatchesTitle(item, title) {
+    const t = normTitle(title);
+    if (!t) return false;
+    if (normTitle(item.title) === t) return true;
+    if ((item.akas || []).some((a) => normTitle(a) === t)) return true;
+    return titleVariants(item.title).some((v) => normTitle(v) === t);
+  }
+  function titleVariants(title) {
+    const m = (title || "").match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (!m) return [];
+    const out = [m[2].trim()];
+    const colon = out[0].match(/^(.+?):\s*.+$/);
+    if (colon) out.push(colon[1].trim());
+    return out.filter((s) => /[A-Za-z0-9]/.test(s));
+  }
+  function infoFromItem(item) {
+    const info = item && item.info;
+    if (!info || !info.cleanTitle) return null;
+    if (info.imdbId && item.imdbId && info.imdbId !== item.imdbId) return null;
+    return { ...JSON.parse(JSON.stringify(info)), imdbId: info.imdbId || item.imdbId || null, resolved: true };
+  }
+  async function lookupItem(item, lookup) {
+    const fromFile = infoFromItem(item);
+    if (fromFile) return fromFile;
+    const primary = await lookup(item.title, item.year);
+    if (primary.cleanTitle) return primary;
+    const names = [item.title, ...item.akas || []];
+    const tried = /* @__PURE__ */ new Set([item.title]);
+    for (const term of [...names, ...names.flatMap(titleVariants)]) {
+      if (tried.has(term)) continue;
+      tried.add(term);
+      const info = await lookup(term, item.year);
+      if (info.cleanTitle) return info;
+    }
+    return primary;
+  }
 
   // src/metadata/imdb.js
-  init_native();
   var IMDB_GQL = "https://caching.graphql.imdb.com/";
   var IMDB_HEADERS = {
     "Accept": "application/graphql+json, application/json",
@@ -1669,8 +1585,8 @@
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
   function roundEtaMs(etaMs, precision, nowMs) {
-    const grid = precision === "exact" ? 5 * 6e4 : 15 * 6e4;
-    const round = precision === "exact" ? Math.round : Math.floor;
+    const grid = precision === "queue" ? 6e4 : precision === "exact" ? 5 * 6e4 : 15 * 6e4;
+    const round = precision === "exact" || precision === "queue" ? Math.round : Math.floor;
     const rounded = round(etaMs / grid) * grid;
     if (nowMs != null && rounded < nowMs) return Math.ceil(nowMs / grid) * grid;
     return rounded;
@@ -1751,6 +1667,41 @@
       return { ...blank };
     });
   }
+  function queueTimesFor(items, queue, titleOf, matches, minFeatureSeconds) {
+    const out = items.map(() => null);
+    if (!queue || !Array.isArray(queue.playlist)) return out;
+    let cursor = queue.anchorMs + Math.max(0, Number(queue.remainingSec) || 0) * 1e3;
+    for (const entry of queue.playlist) {
+      const sec = Math.max(0, Number(entry.seconds) || 0);
+      if (sec >= minFeatureSeconds) {
+        const title = titleOf(entry.title || "");
+        const idx = title ? items.findIndex((item, i) => out[i] === null && matches(item, title)) : -1;
+        if (idx !== -1) out[idx] = { startMs: cursor, endMs: cursor + sec * 1e3 };
+      }
+      cursor += sec * 1e3;
+    }
+    return out;
+  }
+  function mergeQueueEstimates(estimates, queueTimes, { runtimesMin, gapMsFor, maxAhead }) {
+    let lastQueued = -1;
+    queueTimes.forEach((q, i) => {
+      if (q) lastQueued = i;
+    });
+    if (lastQueued === -1) return estimates;
+    let cursor = queueTimes[lastQueued].endMs;
+    let confident = true;
+    return estimates.map((est, idx) => {
+      if (est.isNowPlaying) return est;
+      const q = queueTimes[idx];
+      if (q) return { ...est, played: false, etaMs: q.startMs, precision: "queue" };
+      if (idx < lastQueued) return { ...est, etaMs: null };
+      cursor += gapMsFor(idx);
+      const withEta = idx - lastQueued <= maxAhead && confident ? { ...est, played: false, etaMs: cursor, precision: "approx" } : { ...est, etaMs: null };
+      if (runtimesMin[idx] == null) confident = false;
+      cursor += (runtimesMin[idx] || 0) * 6e4;
+      return withEta;
+    });
+  }
   function pacificOffsetMinutes(d) {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Los_Angeles",
@@ -1773,19 +1724,73 @@
     const offsetMinutes = pacificOffsetMinutes(guess);
     return new Date(guess.getTime() - offsetMinutes * 6e4);
   }
+  var DAY_ROLLOVER_HOUR = 6;
   function pacificDateString(now = /* @__PURE__ */ new Date()) {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Los_Angeles",
+      hourCycle: "h23",
       year: "numeric",
       month: "2-digit",
-      day: "2-digit"
+      day: "2-digit",
+      hour: "2-digit"
     }).formatToParts(now);
-    const get = (t) => parts.find((p) => p.type === t).value;
-    return `${get("year")}-${get("month")}-${get("day")}`;
+    const get = (t) => parseInt(parts.find((p) => p.type === t).value, 10);
+    const d = new Date(Date.UTC(get("year"), get("month") - 1, get("day")));
+    if (get("hour") < DAY_ROLLOVER_HOUR) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
   }
   function scheduleExpired(sched, todayStr = pacificDateString()) {
     const lastDate = sched.days.reduce((max, d) => d.date && d.date > max ? d.date : max, "");
     return !lastDate || todayStr > lastDate;
+  }
+  var EXPIRED_RETRY_MS = 2 * 60 * 60 * 1e3;
+  function shouldRefetch(sched, lastAttemptMs, nowMs) {
+    return scheduleExpired(sched, pacificDateString(new Date(nowMs))) && nowMs - lastAttemptMs >= EXPIRED_RETRY_MS;
+  }
+
+  // src/lineup/botqueue.js
+  var BOT_SCHEDULE_URL = "https://bot.420grindhouseserver.com/schedule";
+  var BOT_TIMEOUT_MS = 6e3;
+  var unavailable = (why) => {
+    console.warn("[SC] lineup: Up Next bot queue unavailable, using estimates:", why);
+    return null;
+  };
+  function parseBotQueue(body, room, nowMs) {
+    var _a, _b;
+    try {
+      const d = JSON.parse(body);
+      if (!d || !Array.isArray(d.playlist)) return unavailable("no playlist in response");
+      if (room && d.room && String(d.room).toLowerCase() !== String(room).toLowerCase()) return null;
+      const remainingSec = (_b = (_a = d.remainingSeconds) != null ? _a : d.currentMedia && d.currentMedia.seconds) != null ? _b : 0;
+      if (!(remainingSec > 0)) return unavailable("no time remaining on the current item");
+      return {
+        anchorMs: nowMs,
+        remainingSec,
+        playlist: d.playlist.map((p) => ({
+          title: p && p.media && p.media.title || "",
+          seconds: p && p.media && p.media.seconds || 0
+        }))
+      };
+    } catch (e) {
+      return unavailable(e && e.message);
+    }
+  }
+  async function fetchBotQueue({ room, get = nativeHttpGet, timeoutMs = BOT_TIMEOUT_MS, now = Date.now } = {}) {
+    let timer;
+    try {
+      const res = await Promise.race([
+        get(BOT_SCHEDULE_URL + "?t=" + now(), {}),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+        })
+      ]);
+      if (!res || res.status !== 200) return unavailable("HTTP " + (res && res.status));
+      return parseBotQueue(res.body, room, now());
+    } catch (e) {
+      return unavailable(e && e.message);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // src/motd.js
@@ -1977,11 +1982,11 @@
   var LS_GAP_SAME_SECTION = "sc_lineup_gap_same_v1";
   var LS_GAP_CROSS_SECTION = "sc_lineup_gap_cross_v1";
   var LS_LAST_SECTION = "sc_lineup_last_section_v1";
+  var LS_LAST_ATTEMPT = "sc_lineup_last_attempt_v1";
   var GAP_SAMPLE_CAP = 40;
   var MIN_PLAUSIBLE_FEATURE_SECONDS = 10 * 60;
   var MAX_PLAUSIBLE_GAP_SECONDS = 30 * 60;
   var MIN_PLAUSIBLE_GAP_SECONDS = 15;
-  var CACHE_MAX_AGE_MS = 20 * 60 * 60 * 1e3;
   var FALLBACK_LIST_TITLE = "Coming Attractions";
   var PROGRESS_CONFIRM_MS = 5 * 60 * 1e3;
   var _scheduleCache = null;
@@ -2100,9 +2105,23 @@
       if (idx > readProgress()) _pendingProgress = { idx, since: Date.now() };
     }
   });
+  function readLastAttempt() {
+    try {
+      return Number(localStorage.getItem(LS_LAST_ATTEMPT)) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function writeLastAttempt(ms) {
+    try {
+      localStorage.setItem(LS_LAST_ATTEMPT, String(ms));
+    } catch (e) {
+    }
+  }
   async function refetchAndCache() {
     if (_revalidating) return;
     _revalidating = true;
+    writeLastAttempt(Date.now());
     try {
       const result = await fetchTonightsSchedule();
       _scheduleCache = result;
@@ -2119,16 +2138,11 @@
       if (cached) _scheduleCache = cached;
     }
     if (_scheduleCache) {
-      if (scheduleExpired(_scheduleCache)) {
+      if (shouldRefetch(_scheduleCache, readLastAttempt(), Date.now())) {
         await refetchAndCache();
         if (scheduleExpired(_scheduleCache)) {
-          await refetchAndCache();
-          if (scheduleExpired(_scheduleCache)) {
-            console.warn("[SC] lineup schedule still expired after refetch retry -- showing stale cached schedule:", _scheduleCache.title);
-          }
+          console.warn("[SC] lineup schedule still expired after refetch -- showing stale cached schedule:", _scheduleCache.title);
         }
-      } else if (Date.now() - (_scheduleCache.fetchedAt || 0) > CACHE_MAX_AGE_MS) {
-        refetchAndCache();
       }
       return;
     }
@@ -2185,7 +2199,7 @@
       imdbId: info.imdbId || null
     };
   }
-  function buildDaySections(day, dayStatus, infosByKey) {
+  function buildDaySections(day, dayStatus, infosByKey, botQueue) {
     var _a, _b;
     const flat = [];
     day.sections.forEach((section, si) => {
@@ -2213,14 +2227,16 @@
     const nowMs = Date.now();
     const sameSectionGapSeconds = (_a = medianGapSeconds(_observedSameSectionGapSeconds)) != null ? _a : 600;
     const crossSectionGapSeconds = (_b = medianGapSeconds(_observedCrossSectionGapSeconds)) != null ? _b : sameSectionGapSeconds;
-    const estimates = estimateDayItems({
+    const runtimesMin = flat.map((f) => {
+      var _a2;
+      return (_a2 = infoFor(f).runtime) != null ? _a2 : null;
+    });
+    const sectionOf = flat.map((f) => f.si);
+    const guessed = estimateDayItems({
       nowMs,
       anchorMs: dayAnchorPacific(day.date).getTime(),
-      runtimesMin: flat.map((f) => {
-        var _a2;
-        return (_a2 = infoFor(f).runtime) != null ? _a2 : null;
-      }),
-      sectionOf: flat.map((f) => f.si),
+      runtimesMin,
+      sectionOf,
       sameSectionGapSeconds,
       crossSectionGapSeconds,
       dayStatus,
@@ -2231,6 +2247,21 @@
       furthestPlayedIndex: isToday ? readProgress() : -1,
       bumperStartMs: _lastUnmatchedStart
     });
+    const estimates = isToday && botQueue ? mergeQueueEstimates(
+      guessed,
+      queueTimesFor(
+        flat.map((f) => f.item),
+        botQueue,
+        (raw) => parseMovieFilename(raw).title,
+        itemMatchesTitle,
+        MIN_PLAUSIBLE_FEATURE_SECONDS
+      ),
+      {
+        runtimesMin,
+        gapMsFor: makeGapMsFor(sectionOf, sameSectionGapSeconds, crossSectionGapSeconds),
+        maxAhead: MAX_ESTIMATED_AHEAD
+      }
+    ) : guessed;
     const builtFlat = flat.map((f, idx) => {
       const est = estimates[idx];
       const eta = est.etaMs != null ? new Date(roundEtaMs(est.etaMs, est.precision, nowMs)) : null;
@@ -2247,23 +2278,17 @@
       items: builtFlat.filter((_, idx) => flat[idx].si === si)
     }));
   }
-  async function lookupItem(item) {
-    var _a;
-    const primary = await lookupMovie(item.title, item.year);
-    if (primary.cleanTitle || !((_a = item.akas) == null ? void 0 : _a.length)) return primary;
-    for (const aka of item.akas) {
-      const info = await lookupMovie(aka, item.year);
-      if (info.cleanTitle) return info;
-    }
-    return primary;
-  }
   async function getTonightsLineup() {
     await ensureSchedule();
     if (!_scheduleCache) return fallbackView();
-    const allItems = allScheduleTitles();
-    const infos = await Promise.all(allItems.map(lookupItem));
-    const infosByKey = new Map(allItems.map((item, i) => [item.title + "|" + item.year, infos[i]]));
     const todayStr = pacificDateString();
+    const hasToday = _scheduleCache.days.some((day) => day.date === todayStr);
+    const allItems = allScheduleTitles();
+    const [infos, botQueue] = await Promise.all([
+      Promise.all(allItems.map((item) => lookupItem(item, lookupMovie))),
+      lineupTimingEnabled() && hasToday ? fetchBotQueue({ room: window.CHANNEL && window.CHANNEL.name }) : null
+    ]);
+    const infosByKey = new Map(allItems.map((item, i) => [item.title + "|" + item.year, infos[i]]));
     const days = _scheduleCache.days.map((day) => ({
       day: day.day,
       date: day.date,
@@ -2271,7 +2296,8 @@
       sections: buildDaySections(
         day,
         day.date < todayStr ? "past" : day.date === todayStr ? "today" : "future",
-        infosByKey
+        infosByKey,
+        botQueue
       )
     }));
     return { listTitle: _scheduleCache.title || FALLBACK_LIST_TITLE, fallback: false, days };
@@ -2548,7 +2574,6 @@
   }
 
   // src/trivia/sources.js
-  init_native();
   var CURATED_BASE = "https://raw.githubusercontent.com/spudzareneat/grindhouse-popup-trivia/main/data/";
   var DRIVEIN_CSV_URL = "https://raw.githubusercontent.com/spudzareneat/JoeBobBriggsDriveInTotals/main/drivein_totals.csv";
   var LS_TRIVIA_CURATED_DEV = "sc_trivia_curated_dev";
@@ -2700,7 +2725,6 @@
   }
 
   // src/metadata/lastaired.js
-  init_native();
   var LAST_AIRED_CSV_URL = "https://docs.google.com/spreadsheets/d/1B1iL2tX7BC-RnABPnR2G8k0KsrTFyY_WBsF9PFW37Do/export?format=csv&gid=0";
   var LS_LAST_AIRED_CACHE = "sc_last_aired_cache_v1";
   var CACHE_TTL_MS = 6 * 60 * 60 * 1e3;
@@ -2830,11 +2854,7 @@
     return lastAiredMap.get(normalizeKey(title, year)) || null;
   }
 
-  // src/titleinject.js
-  init_native();
-
   // src/subtitles/opensubtitles.js
-  init_native();
   var API_BASE = "https://api.opensubtitles.com/api/v1";
   var USER_AGENT = "GrindhouseTV v1.0";
   function authHeaders(key) {
@@ -4881,11 +4901,7 @@
     };
   }
 
-  // src/simkl/client.js
-  init_native();
-
   // src/update.js
-  init_native();
   var LS_UPDATE_CACHE = "sc_update_cache";
   var GH_RELEASES_API = "https://api.github.com/repos/spudzareneat/grindhouse-tv/releases/latest";
   var GH_RELEASES_PAGE = "https://github.com/spudzareneat/grindhouse-tv/releases/latest";
@@ -9030,9 +9046,6 @@
     document.body.appendChild(btn);
   }
 
-  // src/settings.js
-  init_native();
-
   // src/auth.js
   var _scAuthCbs = {};
   if (typeof window !== "undefined") {
@@ -9139,7 +9152,6 @@
   }
 
   // src/player/drive.js
-  init_native();
   function initGoogleDrive() {
     const ITAG_QMAP = { 37: 1080, 46: 1080, 22: 720, 45: 720, 59: 480, 44: 480, 35: 480, 18: 360, 43: 360, 34: 360 };
     const ITAG_CMAP = {
@@ -9465,7 +9477,6 @@
   }
 
   // src/chat/imageembed.js
-  init_native();
   var IMAGE_LINK_RE = /\.(jpe?g|png|gif|webp|bmp)(\?[^\s"']*)?$/i;
   var IMAGE_HOST_ALLOWLIST = ["postimg.cc", "ibb.co", "prnt.sc"];
   var LS_BANNED = "sc_img_banned_urls";
@@ -13454,7 +13465,7 @@
                                     <input type="checkbox" id="sc-input-lineuptiming" ${lineupTimingEnabled() ? "checked" : ""} />
                                     <span class="sc-toggle-text">Coming Attractions live timing (Experimental)</span>
                                 </span>
-                                <span class="sc-settings-note">Shows NOW PLAYING and estimated start times in Tonight's Lineup. Needs TMDB above for movie runtimes — without it, estimates can't guess well. Off by default, still being tuned.</span>
+                                <span class="sc-settings-note">Shows NOW PLAYING and estimated start times in Tonight's Lineup. Films already in tonight's Up Next queue get start times from the queue; the rest are estimated from runtimes. Off by default, still being tuned.</span>
                             </label>
                         </div>
                     </div>

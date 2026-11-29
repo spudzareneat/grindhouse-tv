@@ -1479,7 +1479,7 @@ const triviaFreqIndex = (value) => Math.max(0, TRIVIA_FREQ_STEPS.findIndex(s => 
         }
 
         // The Coming Attractions toggle opens Tonight's Lineup, whose real schedule comes
-        // from Reddit (see lineup/reddit.js) -- unlike the old MOTD-poster hover-zoom strip
+        // from the published file (see lineup/schedule.js) -- unlike the old MOTD-poster hover-zoom strip
         // this used to open, it doesn't depend on MOTD content at all, so no need to wait
         // for #motdrow images before creating the button.
         initPosterStrip();

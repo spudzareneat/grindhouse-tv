@@ -1,8 +1,8 @@
 /* ==========================================================
    MOTD POSTER IMAGES -- the admin-curated "Coming Attractions" art from
    #motdrow. Shared by the small poster strip (posters.js) and the
-   Tonight's Lineup fallback (lineup/data.js) when Letterboxd isn't
-   usable, so there's still real curated art to look at either way.
+   Tonight's Lineup fallback (lineup/data.js) when the published schedule
+   isn't available, so there's still real curated art to look at either way.
 ========================================================== */
 export function getMotdPosterImages() {
     const motd = document.getElementById('motdrow');

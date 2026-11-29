@@ -2,7 +2,7 @@
    UP NEXT CARD — embeds the channel's own "CyTube Schedule & Queue" bot
    dashboard (bot.420grindhouseserver.com), matching the desktop
    userscript's up-next module exactly. This is NOT derived from the
-   Tonight's Lineup/Reddit schedule data (that's Coming Attractions, a
+   Tonight's Lineup schedule data (that's Coming Attractions, a
    separate feature) -- CyTube's native playlist queue turned out, per the
    userscript's own live testing, to not be what's actually useful here;
    the community bot's dashboard is the real "what's coming up" source.
