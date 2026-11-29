@@ -20,6 +20,10 @@ test('parseBotQueue: null for another room, a missing playlist or non-JSON', () 
     assert.strictEqual(parse(doc({ playlist: undefined })), null);
     assert.strictEqual(parseBotQueue('<html>', 'x', 0), null);
 });
+test('parseBotQueue: a queue title that is not text is read as text', () => {
+    const out = parse(doc({ playlist: [{ media: { title: 5, seconds: 5400 } }, null] }));
+    assert.deepStrictEqual(out.playlist, [{ title: '5', seconds: 5400 }, { title: '', seconds: 0 }]);
+});
 test('fetchBotQueue: cache-busts the URL and parses a 200', async () => {
     let asked;
     const out = await fetchBotQueue({ room: '420Grindhouse', now: () => 1000,

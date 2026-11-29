@@ -30,7 +30,7 @@ export function parseBotQueue(body, room, nowMs) {
             anchorMs: nowMs,
             remainingSec,
             playlist: d.playlist.map((p) => ({
-                title: (p && p.media && p.media.title) || '',
+                title: String((p && p.media && p.media.title) || ''),
                 seconds: (p && p.media && p.media.seconds) || 0,
             })),
         };

@@ -1767,7 +1767,7 @@
         anchorMs: nowMs,
         remainingSec,
         playlist: d.playlist.map((p) => ({
-          title: p && p.media && p.media.title || "",
+          title: String(p && p.media && p.media.title || ""),
           seconds: p && p.media && p.media.seconds || 0
         }))
       };
@@ -2206,7 +2206,7 @@
       section.items.forEach((item) => flat.push({ section, si, item }));
     });
     const infoFor = (f) => infosByKey.get(f.item.title + "|" + f.item.year) || {};
-    if (!lineupTimingEnabled()) {
+    if (!lineupTimingEnabled() || !day.date) {
       const builtFlat2 = flat.map((f) => ({
         ...buildBase(infoFor(f), f.item.title, f.item.year),
         isNowPlaying: false,

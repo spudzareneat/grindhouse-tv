@@ -346,8 +346,9 @@ function buildDaySections(day, dayStatus, infosByKey, botQueue) {
 
     // Experimental feature, off by default -- see lineupTimingEnabled(). Skip all live
     // matching/estimation and show the schedule as a plain, unstatused list instead: posters,
-    // titles, section themes -- no NOW PLAYING, no played graying, no ETA guesses.
-    if (!lineupTimingEnabled()) {
+    // titles, section themes -- no NOW PLAYING, no played graying, no ETA guesses. A day the
+    // schedule couldn't date (date: null) gets the same: there is no showtime to count from.
+    if (!lineupTimingEnabled() || !day.date) {
         const builtFlat = flat.map((f) => ({
             ...buildBase(infoFor(f), f.item.title, f.item.year),
             isNowPlaying: false,
