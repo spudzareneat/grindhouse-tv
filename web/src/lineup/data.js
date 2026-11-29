@@ -1,4 +1,4 @@
-import { fetchTonightsSchedule, itemMatchesTitle } from './reddit.js';
+import { fetchTonightsSchedule, itemMatchesTitle, lookupItem } from './schedule.js';
 import { lookupMovie, movieState } from '../metadata/tmdb.js';
 import { onSocket } from '../socket.js';
 import { getCurrentMediaSeconds, getCurrentPlaybackSeconds } from '../mediatime.js';
@@ -9,11 +9,11 @@ import { parseMovieFilename } from '../parse.js';
 
 /* ==========================================================
    TONIGHT'S LINEUP -- data interface consumed by lineup/screen.js.
-   Fetches + caches the Reddit schedule post (see reddit.js), persisted to
+   Fetches + caches the published schedule (see schedule.js), persisted to
    localStorage across app relaunches and re-checked every time the Lineup
    screen opens: a background revalidate past CACHE_MAX_AGE_MS, or an awaited
    one once the cached weekend's own dates are in the past (scheduleExpired) --
-   the latter is what guarantees a new pinned post gets picked up. Locates
+   the latter is what guarantees a new weekend gets picked up. Locates
    "now" within TODAY's day only, and feeds the pure timing model
    (timing.js estimateDayItems) each day's TMDB runtimes, section boundaries, the
    learned same-section and cross-section median bumper gaps, the confirmed
@@ -61,7 +61,7 @@ const FALLBACK_LIST_TITLE = 'Coming Attractions';
 const PROGRESS_CONFIRM_MS = 5 * 60 * 1000; // a match this brief was a queue jump, not a showing
 
 let _scheduleCache = null;    // {postId, title, publishedAt, days, fetchedAt} or null
-let _fetchFailed = false;     // sticky for the session once Reddit is unreachable AND no cache at all
+let _fetchFailed = false;     // sticky for the session once the fetch fails AND there is no cache at all
 let _revalidating = false;
 let _lastUnmatchedStart = null; // Date.now() when the current unmatched (bumper) BLOCK started
 let _currentMatchedFlatIndex = -1; // flat index of whatever's playing RIGHT NOW per the socket;
@@ -247,15 +247,15 @@ async function ensureSchedule() {
     // (MainActivity.onStop only pauses it -- see CLAUDE.md), so a TV box especially can sit
     // on the same JS context for days; a one-time-only check here previously meant the
     // schedule, once loaded, was NEVER re-fetched again for the rest of that session even
-    // after the pinned post rolled over (seen live 2026-07-15: Wednesday's new post ignored
-    // all day because the old weekend's schedule was still sitting in memory from before it).
+    // after the weekend rolled over (seen live 2026-07-15: Wednesday's new schedule ignored
+    // all day because the old weekend's was still sitting in memory from before it).
     if (!_scheduleCache && !_fetchFailed) {
         const cached = readCache();
         if (cached) _scheduleCache = cached;
     }
     if (_scheduleCache) {
         if (scheduleExpired(_scheduleCache)) {
-            await refetchAndCache(); // the cached weekend is over -- there IS a new post, wait for it
+            await refetchAndCache(); // the cached weekend is over -- wait for the new one
             // Unlike routine revalidation (below), a still-expired cache here is known to be
             // wrong, not just possibly stale -- worth one immediate retry before accepting a
             // transient failure (rate limit, flaky network) as the final answer for however
@@ -267,7 +267,7 @@ async function ensureSchedule() {
                 }
             }
         } else if (Date.now() - (_scheduleCache.fetchedAt || 0) > CACHE_MAX_AGE_MS) {
-            refetchAndCache(); // just routine revalidation (e.g. a same-weekend post edit) -- fire-and-forget
+            refetchAndCache(); // just routine revalidation (e.g. a same-weekend edit) -- fire-and-forget
         }
         return;
     }
@@ -282,7 +282,7 @@ async function ensureSchedule() {
     }
 }
 
-// Fallback when Reddit is unreachable and no cache exists at all: the current item (if known
+// Fallback when the schedule can't be fetched and no cache exists at all: the current item (if known
 // and it looks like a real feature, not a short/bumper) plus the same admin-curated "Coming
 // Attractions" art the small poster strip shows (display-only -- no real title/overview to
 // show for those, so OK does nothing) -- still something real to look at instead of an empty
@@ -420,26 +420,12 @@ function buildDaySections(day, dayStatus, infosByKey) {
     }));
 }
 
-// TMDB is searched under the post's primary title first; if that comes up empty, retry
-// under each aka in turn -- the stream sometimes plays (and the post lists) a film under a
-// retitle TMDB doesn't recognize (seen live 2026-07-15: "Alien Predators" has no TMDB entry,
-// but its stated aka "The Falling" does) that `itemMatchesTitle` already treats as the same film.
-async function lookupItem(item) {
-    const primary = await lookupMovie(item.title, item.year);
-    if (primary.cleanTitle || !item.akas?.length) return primary;
-    for (const aka of item.akas) {
-        const info = await lookupMovie(aka, item.year);
-        if (info.cleanTitle) return info;
-    }
-    return primary;
-}
-
 export async function getTonightsLineup() {
     await ensureSchedule();
     if (!_scheduleCache) return fallbackView();
 
     const allItems = allScheduleTitles();
-    const infos = await Promise.all(allItems.map(lookupItem));
+    const infos = await Promise.all(allItems.map(item => lookupItem(item, lookupMovie)));
     const infosByKey = new Map(allItems.map((item, i) => [item.title + '|' + item.year, infos[i]]));
 
     const todayStr = pacificDateString(); // ISO date strings order lexicographically
