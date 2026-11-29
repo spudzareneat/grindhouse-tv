@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { formatEta, medianGapSeconds, dayAnchorPacific, pacificDateString, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch } from '../src/lineup/timing.js';
+import { formatEta, medianGapSeconds, dayAnchorPacific, pacificDateString, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch, queueTimesFor, mergeQueueEstimates } from '../src/lineup/timing.js';
 
 test('formatEta: exact precision uses the ≈ prefix', () => {
     assert.strictEqual(formatEta(21, 20, 'exact'), '≈ 9:20 PM');
@@ -319,4 +319,51 @@ test('shouldRefetch: once ended, at most every 2 hours', () => {
     assert.strictEqual(shouldRefetch(WEEKEND, 0, now), true);
     assert.strictEqual(shouldRefetch(WEEKEND, now - HOUR, now), false);
     assert.strictEqual(shouldRefetch(WEEKEND, now - 2 * HOUR, now), true);
+});
+
+const same = (item, title) => item.title === title;
+const films = (...titles) => titles.map((title) => ({ title }));
+const times = (items, playlist) => queueTimesFor(items, { anchorMs: T0, remainingSec: 600, playlist }, (t) => t, same, 600);
+
+test('queueTimesFor: walks real durations; short clips advance the clock but claim nothing', () => {
+    const out = times(films('A', 'B', 'C'), [
+        { title: 'A', seconds: 120 }, { title: 'A', seconds: 5400 }, { title: 'bumper', seconds: 90 }, { title: 'B', seconds: 6000 },
+    ]);
+    const a = T0 + 720 * 1000, b = a + (5400 + 90) * 1000;
+    assert.deepStrictEqual(out, [{ startMs: a, endMs: a + 5400 * 1000 }, { startMs: b, endMs: b + 6000 * 1000 }, null]);
+});
+test('queueTimesFor: a film listed twice fills in order; no queue means all null', () => {
+    const out = times(films('A', 'A'), [{ title: 'A', seconds: 600 }, { title: 'A', seconds: 600 }]);
+    assert.deepStrictEqual(out.map((q) => q.startMs), [T0 + 600 * 1000, T0 + 1200 * 1000]);
+    assert.deepStrictEqual(queueTimesFor(films('A'), null, (t) => t, same, 600), [null]);
+});
+
+const est = (over = {}) => ({ played: false, isNowPlaying: false, etaMs: 1, precision: 'approx', ...over });
+const merge = (estimates, queueTimes, runtimesMin) => mergeQueueEstimates(estimates, queueTimes,
+    { runtimesMin: runtimesMin || estimates.map(() => 90), gapMsFor: () => GAP_MS, maxAhead: 4 });
+
+test('mergeQueueEstimates: queued films get real starts, gaps before them go blank, later ones re-anchor', () => {
+    const q = { startMs: T0, endMs: T0 + 90 * MIN };
+    const out = merge([est({ isNowPlaying: true, etaMs: null }), est(), est({ played: true }), est()], [null, null, q, null]);
+    assert.strictEqual(out[0].isNowPlaying, true);
+    assert.strictEqual(out[1].etaMs, null);
+    assert.deepStrictEqual(out[2], est({ etaMs: T0, precision: 'queue' }));
+    assert.strictEqual(out[3].etaMs, q.endMs + GAP_MS);
+    assert.strictEqual(out[3].precision, 'approx');
+});
+test('mergeQueueEstimates: stops after 4 ahead and past an unknown runtime', () => {
+    const q = [{ startMs: T0, endMs: T0 + MIN }, null, null, null, null, null];
+    const base = q.map(() => est());
+    assert.strictEqual(merge(base, q)[5].etaMs, null);
+    assert.notStrictEqual(merge(base, q)[4].etaMs, null);
+    const unknown = merge(base, q, [90, null, 90, 90, 90, 90]);
+    assert.notStrictEqual(unknown[1].etaMs, null);
+    assert.strictEqual(unknown[2].etaMs, null);
+});
+test('mergeQueueEstimates: with nothing queued the estimates are untouched', () => {
+    const base = [est(), est()];
+    assert.strictEqual(merge(base, [null, null]), base);
+});
+test('roundEtaMs: queue precision rounds to the nearest minute', () => {
+    assert.strictEqual(roundEtaMs(T0 + 38 * MIN + 40 * 1000, 'queue'), T0 + 39 * MIN);
 });

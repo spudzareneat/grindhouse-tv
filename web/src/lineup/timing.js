@@ -29,26 +29,28 @@ export function medianGapSeconds(observedGaps) {
 
 // Friendly display rounding for an ETA instant: these are guesses, so don't show
 // oddly-specific minutes. 'approx' floors to the previous quarter-hour (4:39 -> 4:30);
-// 'exact' has a real live anchor behind it, so it only snaps to the nearest 5 minutes.
+// 'exact' has a real live anchor behind it, so it only snaps to the nearest 5 minutes;
+// 'queue' is walked from the Up Next bot's real queued durations, so the nearest minute.
 // A displayed time must never already be in the past (it reads as broken -- seen live
 // when a long bumper block pushed the walk behind the clock), so anything that rounds
 // to before `nowMs` clamps up to the next grid point at-or-after now instead. Epoch
 // flooring lands on local :00/:15/:30/:45 because real UTC offsets are 15-min multiples.
 export function roundEtaMs(etaMs, precision, nowMs) {
-    const grid = precision === 'exact' ? 5 * 60000 : 15 * 60000;
-    const round = precision === 'exact' ? Math.round : Math.floor;
+    const grid = precision === 'queue' ? 60000 : precision === 'exact' ? 5 * 60000 : 15 * 60000;
+    const round = precision === 'exact' || precision === 'queue' ? Math.round : Math.floor;
     const rounded = round(etaMs / grid) * grid;
     if (nowMs != null && rounded < nowMs) return Math.ceil(nowMs / grid) * grid;
     return rounded;
 }
 
-const MAX_ESTIMATED_AHEAD = 4; // live-anchored: how many upcoming films past "now" get ETAs
+export const MAX_ESTIMATED_AHEAD = 4; // live-anchored: how many upcoming films past "now" get ETAs
 const MAX_PRE_SHOW = 3;        // projection-only: how many films get a "starts around then" guess
 
 // Per-film played/now-playing/ETA model for one day of the lineup. Pure -- every
 // input is a number/array so the whole branch tree is unit-testable without the
 // socket/DOM state data.js feeds it from. Returns one entry per film (same order):
 //   { played, isNowPlaying, etaMs: epoch-ms | null, precision: 'exact' | 'approx' }
+// (mergeQueueEstimates below may later upgrade queued films to precision 'queue')
 // Estimates degrade honestly by evidence quality: a confirmed now-playing film gives
 // the next film an 'exact' ETA; a bumper anchor or the noon-Pacific clock projection
 // only ever supports 'approx'.
@@ -61,7 +63,7 @@ const MAX_PRE_SHOW = 3;        // projection-only: how many films get a "starts 
 // clips back to back), not one bumper gap, so a single pooled gap badly underestimated
 // exactly these transitions. `sectionOf` is optional; omitting it treats every film as
 // one section (every gap is "same-section").
-function makeGapMsFor(sectionOf, sameSectionGapSeconds, crossSectionGapSeconds) {
+export function makeGapMsFor(sectionOf, sameSectionGapSeconds, crossSectionGapSeconds) {
     return (idx) => {
         const crossing = sectionOf && idx > 0 && idx < sectionOf.length
             && sectionOf[idx] !== sectionOf[idx - 1];
@@ -152,6 +154,57 @@ export function estimateDayItems({
             return { ...blank, etaMs: p.startMs };
         }
         return { ...blank };
+    });
+}
+
+// Up Next bot queue -> real start times. The queue (see botqueue.js) lists everything
+// after the current item with its real file duration -- bumpers, commercials, trailers and
+// features alike -- so walking it gives true start instants instead of runtimes plus a
+// learned median gap. Returns one entry per schedule item: { startMs, endMs } if that film
+// is queued, else null. A queue entry only counts as a feature when it runs at least
+// minFeatureSeconds (so "Hellraiser (1987) Trailer" can't claim Hellraiser's slot), and
+// claims the first still-unclaimed schedule item it matches (reruns fill in order).
+export function queueTimesFor(items, queue, titleOf, matches, minFeatureSeconds) {
+    const out = items.map(() => null);
+    if (!queue || !Array.isArray(queue.playlist)) return out;
+    let cursor = queue.anchorMs + Math.max(0, Number(queue.remainingSec) || 0) * 1000;
+    for (const entry of queue.playlist) {
+        const sec = Math.max(0, Number(entry.seconds) || 0);
+        if (sec >= minFeatureSeconds) {
+            const title = titleOf(entry.title || '');
+            const idx = title ? items.findIndex((item, i) => out[i] === null && matches(item, title)) : -1;
+            if (idx !== -1) out[idx] = { startMs: cursor, endMs: cursor + sec * 1000 };
+        }
+        cursor += sec * 1000;
+    }
+    return out;
+}
+
+// Overlays queueTimesFor onto estimateDayItems' guesses. The queue is authoritative for
+// anything it lists: a queued film gets its real start (precision 'queue') and is by
+// definition not played yet. A film missing from the queue but sitting before a queued one
+// has no trustworthy time (a title we failed to match, or pulled from tonight), so its guess
+// is dropped rather than contradicting its neighbors. Past the last queued film the guess
+// model resumes from that film's real end: up to maxAhead films, latching off after an
+// unknown runtime. With nothing queued for this day the estimates come back untouched.
+export function mergeQueueEstimates(estimates, queueTimes, { runtimesMin, gapMsFor, maxAhead }) {
+    let lastQueued = -1;
+    queueTimes.forEach((q, i) => { if (q) lastQueued = i; });
+    if (lastQueued === -1) return estimates;
+    let cursor = queueTimes[lastQueued].endMs;
+    let confident = true;
+    return estimates.map((est, idx) => {
+        if (est.isNowPlaying) return est;
+        const q = queueTimes[idx];
+        if (q) return { ...est, played: false, etaMs: q.startMs, precision: 'queue' };
+        if (idx < lastQueued) return { ...est, etaMs: null };
+        cursor += gapMsFor(idx);
+        const withEta = idx - lastQueued <= maxAhead && confident
+            ? { ...est, played: false, etaMs: cursor, precision: 'approx' }
+            : { ...est, etaMs: null };
+        if (runtimesMin[idx] == null) confident = false;
+        cursor += (runtimesMin[idx] || 0) * 60000;
+        return withEta;
     });
 }
 

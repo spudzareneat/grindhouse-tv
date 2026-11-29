@@ -2,7 +2,8 @@ import { fetchTonightsSchedule, itemMatchesTitle, lookupItem } from './schedule.
 import { lookupMovie, movieState } from '../metadata/tmdb.js';
 import { onSocket } from '../socket.js';
 import { getCurrentMediaSeconds, getCurrentPlaybackSeconds } from '../mediatime.js';
-import { formatEta, dayAnchorPacific, pacificDateString, medianGapSeconds, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch } from './timing.js';
+import { formatEta, dayAnchorPacific, pacificDateString, medianGapSeconds, estimateDayItems, roundEtaMs, scheduleExpired, shouldRefetch, queueTimesFor, mergeQueueEstimates, makeGapMsFor, MAX_ESTIMATED_AHEAD } from './timing.js';
+import { fetchBotQueue } from './botqueue.js';
 import { getMotdPosterImages } from '../motd.js';
 import { hasKey, LS_TMDB, lineupTimingEnabled } from '../store.js';
 import { parseMovieFilename } from '../parse.js';
@@ -334,8 +335,9 @@ function buildBase(info, title, year) {
 // Flattens a day's sections into one ordered list (for locating "now" and walking ETAs
 // across section boundaries), hands the timing model (estimateDayItems) the flat facts
 // -- runtimes, learned gap, confirmed now-playing, persisted played-progress, bumper
-// start -- then re-nests the built items back into their sections.
-function buildDaySections(day, dayStatus, infosByKey) {
+// start -- overlays the Up Next bot's queue on today, then re-nests the built items back
+// into their sections.
+function buildDaySections(day, dayStatus, infosByKey, botQueue) {
     const flat = [];
     day.sections.forEach((section, si) => {
         section.items.forEach(item => flat.push({ section, si, item }));
@@ -385,11 +387,13 @@ function buildDaySections(day, dayStatus, infosByKey) {
     // original 10-min cold-start default.
     const sameSectionGapSeconds = medianGapSeconds(_observedSameSectionGapSeconds) ?? 600;
     const crossSectionGapSeconds = medianGapSeconds(_observedCrossSectionGapSeconds) ?? sameSectionGapSeconds;
-    const estimates = estimateDayItems({
+    const runtimesMin = flat.map(f => infoFor(f).runtime ?? null);
+    const sectionOf = flat.map(f => f.si);
+    const guessed = estimateDayItems({
         nowMs,
         anchorMs: dayAnchorPacific(day.date).getTime(),
-        runtimesMin: flat.map(f => infoFor(f).runtime ?? null),
-        sectionOf: flat.map(f => f.si),
+        runtimesMin,
+        sectionOf,
         sameSectionGapSeconds,
         crossSectionGapSeconds,
         dayStatus,
@@ -402,6 +406,15 @@ function buildDaySections(day, dayStatus, infosByKey) {
         furthestPlayedIndex: isToday ? readProgress() : -1,
         bumperStartMs: _lastUnmatchedStart,
     });
+    // Today only: films the Up Next bot has queued get their real start times; the rest of
+    // today, and every other day, keep the guesses above.
+    const estimates = isToday && botQueue
+        ? mergeQueueEstimates(guessed,
+            queueTimesFor(flat.map(f => f.item), botQueue,
+                (raw) => parseMovieFilename(raw).title, itemMatchesTitle, MIN_PLAUSIBLE_FEATURE_SECONDS),
+            { runtimesMin, gapMsFor: makeGapMsFor(sectionOf, sameSectionGapSeconds, crossSectionGapSeconds),
+                maxAhead: MAX_ESTIMATED_AHEAD })
+        : guessed;
 
     const builtFlat = flat.map((f, idx) => {
         const est = estimates[idx];
@@ -424,17 +437,24 @@ export async function getTonightsLineup() {
     await ensureSchedule();
     if (!_scheduleCache) return fallbackView();
 
+    const todayStr = pacificDateString(); // ISO date strings order lexicographically
+    const hasToday = _scheduleCache.days.some(day => day.date === todayStr);
     const allItems = allScheduleTitles();
-    const infos = await Promise.all(allItems.map(item => lookupItem(item, lookupMovie)));
+    // The bot queue is fetched alongside the film lookups, once per screen open.
+    const [infos, botQueue] = await Promise.all([
+        Promise.all(allItems.map(item => lookupItem(item, lookupMovie))),
+        lineupTimingEnabled() && hasToday
+            ? fetchBotQueue({ room: window.CHANNEL && window.CHANNEL.name })
+            : null,
+    ]);
     const infosByKey = new Map(allItems.map((item, i) => [item.title + '|' + item.year, infos[i]]));
 
-    const todayStr = pacificDateString(); // ISO date strings order lexicographically
     const days = _scheduleCache.days.map((day) => ({
         day: day.day, date: day.date, isToday: day.date === todayStr,
         sections: buildDaySections(
             day,
             day.date < todayStr ? 'past' : day.date === todayStr ? 'today' : 'future',
-            infosByKey),
+            infosByKey, botQueue),
     }));
     return { listTitle: _scheduleCache.title || FALLBACK_LIST_TITLE, fallback: false, days };
 }

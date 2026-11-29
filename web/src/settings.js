@@ -603,7 +603,7 @@ const triviaFreqIndex = (value) => Math.max(0, TRIVIA_FREQ_STEPS.findIndex(s => 
                                     <input type="checkbox" id="sc-input-lineuptiming" ${lineupTimingEnabled() ? 'checked' : ''} />
                                     <span class="sc-toggle-text">Coming Attractions live timing (Experimental)</span>
                                 </span>
-                                <span class="sc-settings-note">Shows NOW PLAYING and estimated start times in Tonight's Lineup. Needs TMDB above for movie runtimes — without it, estimates can't guess well. Off by default, still being tuned.</span>
+                                <span class="sc-settings-note">Shows NOW PLAYING and estimated start times in Tonight's Lineup. Films already in tonight's Up Next queue get start times from the queue; the rest are estimated from runtimes. Off by default, still being tuned.</span>
                             </label>
                         </div>
                     </div>
