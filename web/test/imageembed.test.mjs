@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { IMAGE_LINK_RE, findImageLinks } from '../src/chat/imageembed.js';
 
-function fakeAnchor(href, { embedded = false, insideEmbed = false } = {}) {
+function fakeAnchor(href, { embedded = false, insideEmbed = false, standIn = false } = {}) {
     return {
         href,
+        classList: { contains: (c) => standIn && c === 'sc-img-standin' },
         protocol: href.slice(0, href.indexOf(':') + 1),
         dataset: embedded ? { scEmbedded: '1' } : {},
         closest: (sel) => (insideEmbed && sel === '.sc-img-embed' ? {} : null),
@@ -38,4 +39,9 @@ test('findImageLinks: skips links already embedded or already inside an embed wr
     const fresh = fakeAnchor('https://i.imgur.com/ghi.png');
     const result = findImageLinks(fakeMsgEl([already, nested, fresh]));
     assert.deepStrictEqual(result, [fresh]);
+});
+
+test('findImageLinks: skips hidden-image stand-ins, so a picture is never embedded twice', () => {
+    const standIn = fakeAnchor('https://i.imgur.com/abc.png', { standIn: true });
+    assert.deepStrictEqual(findImageLinks(fakeMsgEl([standIn])), []);
 });

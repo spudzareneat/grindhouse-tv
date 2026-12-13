@@ -9630,10 +9630,10 @@
     return ogImageCache.get(url);
   }
   function findImageLinks(msgEl) {
-    return [...msgEl.querySelectorAll("a[href]")].filter((a) => !a.dataset.scEmbedded && !a.closest(".sc-img-embed") && (a.protocol === "http:" || a.protocol === "https:") && IMAGE_LINK_RE.test(a.href));
+    return [...msgEl.querySelectorAll("a[href]")].filter((a) => !a.dataset.scEmbedded && !a.closest(".sc-img-embed") && !a.classList.contains("sc-img-standin") && (a.protocol === "http:" || a.protocol === "https:") && IMAGE_LINK_RE.test(a.href));
   }
   function findImageHostPageLinks(msgEl) {
-    return [...msgEl.querySelectorAll("a[href]")].filter((a) => !a.dataset.scEmbedded && !a.closest(".sc-img-embed") && (a.protocol === "http:" || a.protocol === "https:") && isImageHostPage(a.href));
+    return [...msgEl.querySelectorAll("a[href]")].filter((a) => !a.dataset.scEmbedded && !a.closest(".sc-img-embed") && !a.classList.contains("sc-img-standin") && (a.protocol === "http:" || a.protocol === "https:") && isImageHostPage(a.href));
   }
   function rescrollChatIfNearBottom() {
     if (isStuck()) pinChatToBottom();
