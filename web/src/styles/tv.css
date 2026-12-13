@@ -23,7 +23,7 @@
                so they popped instantly on every chrome-hidden toggle while the scrubber and
                #sc-chatmode-btn (both 0.6s ease) faded smoothly next to them in the same row --
                same trigger, visibly out of sync. */
-            #sc-desync-btn, #sc-settings-btn, #sc-subtitles-btn {
+            #sc-desync-btn, #sc-settings-btn, #sc-subtitles-btn, #sc-hideimg-btn {
                 transition: opacity 0.6s ease !important;
             }
             /* Prevent input zoom on mobile */
@@ -1058,7 +1058,7 @@
             html body.sc-pip #sc-top-bar, html body.sc-pip #videowrap-header,
             html body.sc-pip #sc-movie-stats, html body.sc-pip #sc-poster-toggle,
             html body.sc-pip #sc-up-next-btn, html body.sc-pip #sc-chatmode-btn, html body.sc-pip #sc-cluster-grip,
-            html body.sc-pip #sc-desync-btn, html body.sc-pip #sc-settings-btn,
+            html body.sc-pip #sc-desync-btn, html body.sc-pip #sc-settings-btn, html body.sc-pip #sc-hideimg-btn,
             html body.sc-pip #sc-users-panel, html body.sc-pip #sc-poll-panel,
             html body.sc-pip #sc-np-card, html body.sc-pip #sc-trivia-card, html body.sc-pip #sc-subtitles-overlay,
             html body.sc-pip #sc-subtitles-btn, html body.sc-pip #sc-subtitles-picker, html body.sc-pip #sc-movie-subtitles-overlay,
@@ -1188,6 +1188,7 @@
                triggered from the bar — users/poll/trivia/now-playing — stay available). */
             html body.sc-cast #sc-chatmode-btn,
             html body.sc-cast #sc-desync-btn,
+            html body.sc-cast #sc-hideimg-btn,
             html body.sc-cast #fs-toggle-btn,
             html body.sc-cast #sc-cast-btn,
             html body.sc-cast #sc-subtitles-btn,
@@ -1302,7 +1303,8 @@
                the Hidden (video-only) mode already uses successfully above. */
             body.sc-chat-chatonly #sc-vert-ctrl-grip { display: none !important; }
             body.sc-chat-chatonly #sc-chatmode-btn,
-            body.sc-chat-chatonly #sc-settings-btn {
+            body.sc-chat-chatonly #sc-settings-btn,
+            body.sc-chat-chatonly #sc-hideimg-btn {
                 display: flex !important;
                 position: fixed !important;
                 top: -2px !important; bottom: auto !important; left: auto !important;
@@ -1311,6 +1313,7 @@
             }
             body.sc-chat-chatonly #sc-chatmode-btn { right: 8px !important; }
             body.sc-chat-chatonly #sc-settings-btn { right: 50px !important; }
+            body.sc-chat-chatonly #sc-hideimg-btn { right: 92px !important; }
             /* Chat header is a clean full-width top bar; the fly-out grip on its right edge
                (above) is the way out, so the inline "›" collapse button is hidden here. */
             body.sc-chat-chatonly #sc-chat-header {

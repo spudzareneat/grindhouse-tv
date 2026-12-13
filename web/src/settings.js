@@ -51,6 +51,7 @@ import { initSeekHud } from './player/seekhud.js';
 import { openExternalUrl } from './player/drm.js';
 import { getMovieLeadSec, setMovieLeadSec, initMovieLeadOffset, MOVIE_LEAD_MIN, MOVIE_LEAD_MAX } from './player/leadtime.js';
 import { startImageEmbedObserver } from './chat/imageembed.js';
+import { initHideImages } from './chat/hideimages.js';
 import { initChannelScriptAutoApprove } from './channelscript.js';
 import baseCss from './styles/base.css';
 import overlaysCss from './styles/overlays.css';
@@ -1455,6 +1456,7 @@ const triviaFreqIndex = (value) => Math.max(0, TRIVIA_FREQ_STEPS.findIndex(s => 
         addSettingsButton();
         addCastButton();
         initDesyncButton();
+        initHideImages();
         layoutDock(); // cast/desync/settings all exist now -- chatmode follows in initCinematicChat()
         watchMovieTitle();
         initMediaWatcher();

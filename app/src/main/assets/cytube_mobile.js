@@ -57,6 +57,8 @@
     // 'off' disables
     autoEmbed: { key: "sc_autoembed_images", type: "offbool", def: true },
     // 'off' disables
+    hideImages: { key: "sc_hide_images", type: "onbool", def: false },
+    // phone: chat images as text
     chatFontSize: { key: "sc_chat_fontsize", type: "string", def: "" },
     movieLead: { key: "sc_movie_lead_sec", type: "string", def: "" },
     // clamped 0-10 in player/leadtime.js, like chatFontSize
@@ -99,6 +101,14 @@
       }
     }
     return raw;
+  }
+  function setSetting(n, v) {
+    const d = DEFS[n];
+    if (d.type === "offbool") return localStorage.setItem(d.key, v ? "on" : "off");
+    if (d.type === "onbool") return localStorage.setItem(d.key, v ? "on" : "");
+    if (d.type === "flag") return localStorage.setItem(d.key, "1");
+    if (d.type === "json") return localStorage.setItem(d.key, JSON.stringify(v));
+    localStorage.setItem(d.key, String(v).trim());
   }
 
   // src/store.js
@@ -6346,7 +6356,7 @@
   }
 
   // src/chrome/dock.js
-  var DOCK_ORDER = ["sc-chatmode-btn", "sc-settings-btn", "sc-subtitles-btn", "sc-desync-btn", "sc-cast-btn"];
+  var DOCK_ORDER = ["sc-chatmode-btn", "sc-settings-btn", "sc-hideimg-btn", "sc-subtitles-btn", "sc-desync-btn", "sc-cast-btn"];
   function layoutDock() {
     let slot = 0;
     for (const id of DOCK_ORDER) {
@@ -6570,6 +6580,73 @@
     if (modal) modal.remove();
   }
 
+  // src/chat/hideimages.js
+  function standInFor(img) {
+    if (img.closest(".sc-img-embed")) return null;
+    if (img.classList.contains("channel-emote")) {
+      return { tag: "span", text: img.title || img.alt || "[image]" };
+    }
+    const src = img.src || "";
+    if (/^https?:/i.test(src) && !img.closest("a")) return { tag: "a", text: src, href: src };
+    return { tag: "span", text: "[image]" };
+  }
+  function labelImages(root) {
+    root.querySelectorAll("img").forEach((img) => {
+      if (img.dataset.scStandin) return;
+      const standIn = standInFor(img);
+      if (!standIn) return;
+      img.dataset.scStandin = "1";
+      const el = document.createElement(standIn.tag);
+      el.className = "sc-img-standin";
+      el.textContent = standIn.text;
+      if (standIn.href) {
+        el.href = standIn.href;
+        el.target = "_blank";
+        el.rel = "noopener noreferrer";
+      }
+      img.after(el);
+    });
+  }
+  function isHidingImages() {
+    return getSetting("hideImages");
+  }
+  function setImagesHidden(hidden) {
+    const wasStuck = isStuck();
+    setSetting("hideImages", hidden);
+    document.body.classList.toggle("sc-hide-images", hidden);
+    if (wasStuck) pinChatToBottom();
+  }
+  function initHideImages() {
+    try {
+      if (window.CytubeNative && CytubeNative.isTv && CytubeNative.isTv()) return;
+    } catch (e) {
+    }
+    if (document.getElementById("sc-hideimg-btn")) return;
+    const btn = document.createElement("button");
+    btn.id = "sc-hideimg-btn";
+    btn.className = "sc-dock-btn";
+    btn.type = "button";
+    btn.textContent = "🖼";
+    const reflect = (hidden2) => {
+      btn.classList.toggle("sc-hideimg-active", hidden2);
+      btn.title = hidden2 ? "Show chat images" : "Hide chat images";
+      btn.setAttribute("aria-pressed", String(hidden2));
+    };
+    btn.addEventListener("click", () => {
+      const hidden2 = !isHidingImages();
+      setImagesHidden(hidden2);
+      reflect(hidden2);
+    });
+    document.body.appendChild(btn);
+    const hidden = isHidingImages();
+    document.body.classList.toggle("sc-hide-images", hidden);
+    reflect(hidden);
+    const buf2 = document.getElementById("messagebuffer");
+    if (!buf2) return;
+    new MutationObserver(() => labelImages(buf2)).observe(buf2, { childList: true, subtree: true });
+    labelImages(buf2);
+  }
+
   // src/cards/subtitles.js
   var DEFAULT_OPACITY = 0.6;
   var DEFAULT_FONTSIZE = 15;
@@ -6610,6 +6687,7 @@
     if (!cls) return null;
     const username = cls.replace("chat-msg-", "");
     const clone = msgEl.cloneNode(true);
+    labelImages(clone);
     clone.querySelectorAll(".timestamp, .username, .sc-img-embed").forEach((el) => el.remove());
     const html = clone.innerHTML.trim();
     if (!html) return null;
@@ -8795,7 +8873,7 @@
         if (!isMention) return;
         const name = ((_c = (_b = node.querySelector(".username")) == null ? void 0 : _b.textContent) == null ? void 0 : _c.replace(/[:\s]+$/, "").trim()) || "Mention";
         const clone = node.cloneNode(true);
-        clone.querySelectorAll(".timestamp, .username").forEach((el) => el.remove());
+        clone.querySelectorAll(".timestamp, .username, .sc-img-standin").forEach((el) => el.remove());
         const text = clone.textContent.replace(/^[\s:]+/, "").trim().slice(0, 180);
         show(name, text);
       }));
@@ -10303,6 +10381,31 @@
                 color: #ffcc44 !important;
                 background: rgba(255,200,50,0.18) !important;
             }
+            /* Same circular-icon look as #sc-desync-btn; size comes from .sc-dock-btn (tv.css). */
+            #sc-hideimg-btn {
+                position: fixed !important;
+                z-index: 20002 !important;
+                background: rgba(255,255,255,0.08) !important;
+                color: rgba(255,255,255,0.55) !important;
+                border: none !important;
+                border-radius: 50% !important;
+                padding: 0 !important;
+                cursor: pointer !important;
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                line-height: 1 !important;
+            }
+            #sc-hideimg-btn.sc-hideimg-active {
+                color: #ffcc44 !important;
+                background: rgba(255,200,50,0.45) !important; /* emoji ignores color, so the fill carries the state */
+            }
+            /* Hide chat images (chat/hideimages.js): each image has a text stand-in beside it. */
+            .sc-img-standin { display: none !important; }
+            body.sc-hide-images .sc-img-standin { display: inline !important; }
+            body.sc-hide-images #messagebuffer img,
+            body.sc-hide-images #sc-subtitles-overlay img,
+            body.sc-hide-images .sc-img-embed { display: none !important; }
+            body.sc-hide-images #messagebuffer a[data-sc-embedded],
+            body.sc-hide-images #sc-subtitles-overlay a[data-sc-embedded] { display: inline !important; }
             /* Same circular-icon look as #sc-desync-btn; size comes from .sc-dock-btn
                (chrome/dock.js, tv.css). The glyph itself is video.js's own captions icon
                (::before below) -- the exact one the real player control bar uses for its
@@ -11400,7 +11503,7 @@
                so they popped instantly on every chrome-hidden toggle while the scrubber and
                #sc-chatmode-btn (both 0.6s ease) faded smoothly next to them in the same row --
                same trigger, visibly out of sync. */
-            #sc-desync-btn, #sc-settings-btn, #sc-subtitles-btn {
+            #sc-desync-btn, #sc-settings-btn, #sc-subtitles-btn, #sc-hideimg-btn {
                 transition: opacity 0.6s ease !important;
             }
             /* Prevent input zoom on mobile */
@@ -12435,7 +12538,7 @@
             html body.sc-pip #sc-top-bar, html body.sc-pip #videowrap-header,
             html body.sc-pip #sc-movie-stats, html body.sc-pip #sc-poster-toggle,
             html body.sc-pip #sc-up-next-btn, html body.sc-pip #sc-chatmode-btn, html body.sc-pip #sc-cluster-grip,
-            html body.sc-pip #sc-desync-btn, html body.sc-pip #sc-settings-btn,
+            html body.sc-pip #sc-desync-btn, html body.sc-pip #sc-settings-btn, html body.sc-pip #sc-hideimg-btn,
             html body.sc-pip #sc-users-panel, html body.sc-pip #sc-poll-panel,
             html body.sc-pip #sc-np-card, html body.sc-pip #sc-trivia-card, html body.sc-pip #sc-subtitles-overlay,
             html body.sc-pip #sc-subtitles-btn, html body.sc-pip #sc-subtitles-picker, html body.sc-pip #sc-movie-subtitles-overlay,
@@ -12565,6 +12668,7 @@
                triggered from the bar — users/poll/trivia/now-playing — stay available). */
             html body.sc-cast #sc-chatmode-btn,
             html body.sc-cast #sc-desync-btn,
+            html body.sc-cast #sc-hideimg-btn,
             html body.sc-cast #fs-toggle-btn,
             html body.sc-cast #sc-cast-btn,
             html body.sc-cast #sc-subtitles-btn,
@@ -12679,7 +12783,8 @@
                the Hidden (video-only) mode already uses successfully above. */
             body.sc-chat-chatonly #sc-vert-ctrl-grip { display: none !important; }
             body.sc-chat-chatonly #sc-chatmode-btn,
-            body.sc-chat-chatonly #sc-settings-btn {
+            body.sc-chat-chatonly #sc-settings-btn,
+            body.sc-chat-chatonly #sc-hideimg-btn {
                 display: flex !important;
                 position: fixed !important;
                 top: -2px !important; bottom: auto !important; left: auto !important;
@@ -12688,6 +12793,7 @@
             }
             body.sc-chat-chatonly #sc-chatmode-btn { right: 8px !important; }
             body.sc-chat-chatonly #sc-settings-btn { right: 50px !important; }
+            body.sc-chat-chatonly #sc-hideimg-btn { right: 92px !important; }
             /* Chat header is a clean full-width top bar; the fly-out grip on its right edge
                (above) is the way out, so the inline "›" collapse button is hidden here. */
             body.sc-chat-chatonly #sc-chat-header {
@@ -14267,6 +14373,7 @@
       addSettingsButton();
       addCastButton();
       initDesyncButton();
+      initHideImages();
       layoutDock();
       watchMovieTitle();
       initMediaWatcher();

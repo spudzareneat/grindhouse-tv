@@ -44,3 +44,20 @@ test('labelImages: adds one stand-in per image, even when run twice', () => {
     assert.strictEqual(img.added[0].textContent, '#lol');
     assert.strictEqual(img.added[0].className, 'sc-img-standin');
 });
+
+test('initHideImages: does nothing on TV', async () => {
+    const appended = [];
+    const bodyClasses = [];
+    globalThis.window = { CytubeNative: { isTv: () => true } };
+    globalThis.CytubeNative = globalThis.window.CytubeNative;
+    globalThis.localStorage = { getItem: () => 'on', setItem: () => {} };
+    globalThis.document = {
+        getElementById: () => null,
+        createElement: () => ({ dataset: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {} }),
+        body: { appendChild: (n) => appended.push(n), classList: { toggle: (c) => bodyClasses.push(c) } },
+    };
+    const { initHideImages } = await import('../src/chat/hideimages.js');
+    initHideImages();
+    assert.deepStrictEqual(appended, []);
+    assert.deepStrictEqual(bodyClasses, []);
+});

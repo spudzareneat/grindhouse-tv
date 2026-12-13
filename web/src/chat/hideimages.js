@@ -44,3 +44,35 @@ export function setImagesHidden(hidden) {
     document.body.classList.toggle('sc-hide-images', hidden);
     if (wasStuck) pinChatToBottom();
 }
+
+export function initHideImages() {
+    // Ask the bridge directly: the isTv const may not be initialised when _scBoot() runs.
+    try { if (window.CytubeNative && CytubeNative.isTv && CytubeNative.isTv()) return; } catch (e) {}
+    if (document.getElementById('sc-hideimg-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'sc-hideimg-btn';
+    btn.className = 'sc-dock-btn';
+    btn.type = 'button';
+    btn.textContent = '🖼';
+    const reflect = (hidden) => {
+        btn.classList.toggle('sc-hideimg-active', hidden);
+        btn.title = hidden ? 'Show chat images' : 'Hide chat images';
+        btn.setAttribute('aria-pressed', String(hidden));
+    };
+    btn.addEventListener('click', () => {
+        const hidden = !isHidingImages();
+        setImagesHidden(hidden);
+        reflect(hidden);
+    });
+    document.body.appendChild(btn);
+
+    const hidden = isHidingImages();
+    document.body.classList.toggle('sc-hide-images', hidden);
+    reflect(hidden);
+
+    const buf = document.getElementById('messagebuffer');
+    if (!buf) return;
+    new MutationObserver(() => labelImages(buf)).observe(buf, { childList: true, subtree: true });
+    labelImages(buf);
+}

@@ -16,7 +16,7 @@
 ========================================================== */
 
 // Innermost (closest to the seam) to outermost (closest to the scrubber).
-const DOCK_ORDER = ['sc-chatmode-btn', 'sc-settings-btn', 'sc-subtitles-btn', 'sc-desync-btn', 'sc-cast-btn'];
+const DOCK_ORDER = ['sc-chatmode-btn', 'sc-settings-btn', 'sc-hideimg-btn', 'sc-subtitles-btn', 'sc-desync-btn', 'sc-cast-btn'];
 
 export function layoutDock() {
     let slot = 0;

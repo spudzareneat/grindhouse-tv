@@ -551,6 +551,23 @@
                 color: #ffcc44 !important;
                 background: rgba(255,200,50,0.18) !important;
             }
+            /* Same circular-icon look as #sc-desync-btn; size comes from .sc-dock-btn (tv.css). */
+            #sc-hideimg-btn {
+                position: fixed !important;
+                z-index: 20002 !important;
+                background: rgba(255,255,255,0.08) !important;
+                color: rgba(255,255,255,0.55) !important;
+                border: none !important;
+                border-radius: 50% !important;
+                padding: 0 !important;
+                cursor: pointer !important;
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                line-height: 1 !important;
+            }
+            #sc-hideimg-btn.sc-hideimg-active {
+                color: #ffcc44 !important;
+                background: rgba(255,200,50,0.45) !important; /* emoji ignores color, so the fill carries the state */
+            }
             /* Hide chat images (chat/hideimages.js): each image has a text stand-in beside it. */
             .sc-img-standin { display: none !important; }
             body.sc-hide-images .sc-img-standin { display: inline !important; }

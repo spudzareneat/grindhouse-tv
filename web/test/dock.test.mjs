@@ -58,3 +58,14 @@ test('layoutDock: none present -- count is 0', async () => {
     layoutDock();
     assert.strictEqual(bodyProps['--sc-dock-count'], '0');
 });
+
+test('layoutDock: hide-images button sits right after settings', async () => {
+    const ids = ['sc-chatmode-btn', 'sc-settings-btn', 'sc-hideimg-btn', 'sc-cast-btn'];
+    const els = ids.map((id) => makeFakeElement(id));
+    const bodyProps = setupDom(els);
+    const { layoutDock } = await import('../src/chrome/dock.js?t=' + Date.now());
+    layoutDock();
+
+    els.forEach((el, i) => assert.strictEqual(el._props['--sc-dock-slot'], String(i)));
+    assert.strictEqual(bodyProps['--sc-dock-count'], '4');
+});
