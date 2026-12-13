@@ -551,6 +551,14 @@
                 color: #ffcc44 !important;
                 background: rgba(255,200,50,0.18) !important;
             }
+            /* Hide chat images (chat/hideimages.js): each image has a text stand-in beside it. */
+            .sc-img-standin { display: none !important; }
+            body.sc-hide-images .sc-img-standin { display: inline !important; }
+            body.sc-hide-images #messagebuffer img,
+            body.sc-hide-images #sc-subtitles-overlay img,
+            body.sc-hide-images .sc-img-embed { display: none !important; }
+            body.sc-hide-images #messagebuffer a[data-sc-embedded],
+            body.sc-hide-images #sc-subtitles-overlay a[data-sc-embedded] { display: inline !important; }
             /* Same circular-icon look as #sc-desync-btn; size comes from .sc-dock-btn
                (chrome/dock.js, tv.css). The glyph itself is video.js's own captions icon
                (::before below) -- the exact one the real player control bar uses for its

@@ -253,7 +253,7 @@ export function initMentionToast() {
             // "[12:34:56]", whose own colons would make a "strip up to first colon" regex
             // chop only "[12:" — leaving a stray "]" and the repeated username behind.
             const clone = node.cloneNode(true);
-            clone.querySelectorAll('.timestamp, .username').forEach(el => el.remove());
+            clone.querySelectorAll('.timestamp, .username, .sc-img-standin').forEach(el => el.remove());
             const text = clone.textContent.replace(/^[\s:]+/, '').trim().slice(0, 180);
             show(name, text);
         }));

@@ -2,6 +2,7 @@ import { getKey, LS_SUBTITLE_OPACITY, LS_SUBTITLE_FONTSIZE, LS_SUBTITLE_LINES } 
 import { resolveUserColor } from '../usercolors.js';
 import { getExternalUserEmoji } from '../useremoji.js';
 import { emojiSlotHtml } from '../emojisupport.js';
+import { labelImages } from '../chat/hideimages.js';
 
 /* ==========================================================
    CHAT-AS-SUBTITLES OVERLAY
@@ -72,6 +73,7 @@ export function extractSubtitleLine(msgEl) {
     const username = cls.replace('chat-msg-', '');
 
     const clone = msgEl.cloneNode(true);
+    labelImages(clone); // the copy may be taken before the chat observer has labelled it
     // .timestamp/.username: the message's own metadata, redrawn separately below.
     // .sc-img-embed: the (possibly large) auto-embedded image thumbnail imageembed.js
     // appends next to the link -- too big for a subtitle pill; small inline channel

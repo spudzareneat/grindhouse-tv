@@ -4,6 +4,7 @@ const DEFS = {
     onboarded:    { key: 'sc_onboarded',          type: 'flag',   def: false },          // set = true
     spellcheck:   { key: 'sc_spellcheck',         type: 'offbool', def: true },          // 'off' disables
     autoEmbed:    { key: 'sc_autoembed_images',   type: 'offbool', def: true },          // 'off' disables
+    hideImages:   { key: 'sc_hide_images',        type: 'onbool', def: false },          // phone: chat images as text
     chatFontSize: { key: 'sc_chat_fontsize',      type: 'string', def: '' },
     movieLead:    { key: 'sc_movie_lead_sec',     type: 'string', def: '' },             // clamped 0-10 in player/leadtime.js, like chatFontSize
     couchMode:    { key: 'sc_couch_mode',         type: 'onbool', def: false },          // 'on' enables
