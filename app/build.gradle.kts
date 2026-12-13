@@ -19,8 +19,8 @@ android {
         applicationId = "com.grindhouse.cytube"
         minSdk = 28
         targetSdk = 35
-        versionCode = 55
-        versionName = "4.2-beta1"
+        versionCode = 56
+        versionName = "4.2-beta2"
     }
 
     signingConfigs {
